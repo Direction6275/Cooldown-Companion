@@ -28,14 +28,18 @@ local buttonSpellCooldownLaneOpts = {}
 local EntryRuntime = ST.EntryRuntime or {}
 ST.EntryRuntime = EntryRuntime
 
--- Hidden scratch CooldownFrame for probing DurationObject activity.
--- DurationObject:IsZero() returns a secret boolean in tainted contexts;
--- feeding the object to a Cooldown widget and checking IsShown() yields a
--- plain boolean safe for Lua logic.
+-- Hidden scratch CooldownFrame for probing DurationObject activity: feed the
+-- object to a Cooldown widget and read IsShown().
 local scratchParent = CreateFrame("Frame")
 scratchParent:Hide()
 local scratchCooldown = CreateFrame("Cooldown", nil, scratchParent, "CooldownFrameTemplate")
 
+-- Returns true/false, or nil when the client will not say. Since 12.1.7 the
+-- widget's IsShown() can come back secret (first seen 2026-12-02, build
+-- 71240), and IsZero() is secret for a duration built from secret values.
+-- Never return a secret: every caller stores or branches on the answer, so
+-- each one falls back to a NeverSecret field (SpellChargeInfo.isActive,
+-- SpellCooldownInfo.isActive / isOnGCD) when this returns nil.
 local function DurationObjectShowsCooldown(durationObj)
     if not durationObj then return false end
     scratchCooldown:SetCooldownFromDurationObject(durationObj)
@@ -46,9 +50,46 @@ local function DurationObjectShowsCooldown(durationObj)
     -- probe read this call's result instead of its own.
     scratchCooldown:SetCooldown(0, 0)
     scratchCooldown:Clear()
-    return shown
+    if not issecretvalue(shown) then return shown end
+    local isZero = durationObj:IsZero()
+    if not issecretvalue(isZero) then return not isZero end
+    return nil
 end
 EntryRuntime.DurationObjectShowsCooldown = DurationObjectShowsCooldown
+
+-- Charge recharge activity for a charge-info table (C_Spell.GetSpellCharges):
+-- the duration probe when it answers, otherwise the NeverSecret isActive.
+local function ChargeDurationShowsCooldown(durationObj, chargeInfo)
+    local shown = DurationObjectShowsCooldown(durationObj)
+    if shown == nil then
+        shown = chargeInfo ~= nil and chargeInfo.isActive == true
+    end
+    return shown
+end
+EntryRuntime.ChargeDurationShowsCooldown = ChargeDurationShowsCooldown
+
+-- Cooldown activity for a cooldown-info table (C_Spell.GetSpellCooldown or
+-- C_ActionBar.GetActionCooldown). Returns shown, realShown, where realShown
+-- ignores the GCD. When the probe cannot answer, isActive stands in for
+-- shown, and an active cooldown that is not the GCD counts as real.
+-- slot: read the info from this action slot, only if the probe cannot answer.
+local function CooldownDurationsShowCooldown(durationObj, realDurationObj, info, slot)
+    local shown = DurationObjectShowsCooldown(durationObj)
+    local realShown = DurationObjectShowsCooldown(realDurationObj)
+    if shown == nil or realShown == nil then
+        if slot then
+            info = C_ActionBar.GetActionCooldown(slot)
+        end
+        local active = info ~= nil and info.isActive == true
+        if shown == nil then
+            shown = active
+        end
+        if realShown == nil then
+            realShown = active and info.isOnGCD ~= true
+        end
+    end
+    return shown, realShown
+end
 
 local function IsSpellCooldownDeferred(info)
     if not info or info.isEnabled ~= false or info.isActive == true then
@@ -127,15 +168,10 @@ local function ProbeActionSlotsForSpellID(spellID)
 
             local durationObj = C_ActionBar.GetActionCooldownDuration(slot)
             local realDurationObj = C_ActionBar.GetActionCooldownDuration(slot, true)
-            local shown = false
-            local realShown
-
-            if durationObj then
-                shown = DurationObjectShowsCooldown(durationObj)
-            end
-
-            if realDurationObj then
-                realShown = DurationObjectShowsCooldown(realDurationObj)
+            local shown, realShown = CooldownDurationsShowCooldown(
+                durationObj, realDurationObj, nil, slot)
+            if not realDurationObj then
+                realShown = nil
             end
 
             if shown or realShown then
@@ -255,8 +291,8 @@ local function EvaluateSpellCooldownLane(spellID, secrecy, baseSpellID, options)
     if info.isActive and not suppressCooldownSurface then
         result.durationObj = C_Spell.GetSpellCooldownDuration(spellID)
         result.realDurationObj = C_Spell.GetSpellCooldownDuration(spellID, true)
-        result.normalCooldownShown = DurationObjectShowsCooldown(result.durationObj)
-        result.realCooldownShown = DurationObjectShowsCooldown(result.realDurationObj)
+        result.normalCooldownShown, result.realCooldownShown =
+            CooldownDurationsShowCooldown(result.durationObj, result.realDurationObj, info)
     end
 
     if suppressCooldownSurface then

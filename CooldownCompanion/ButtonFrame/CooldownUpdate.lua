@@ -878,7 +878,7 @@ function CooldownCompanion:UpdateButtonCooldown(button)
     if usesChargeBehavior and buttonData.hasCharges and buttonData.type == "spell" then
         charges = UpdateChargeTracking(button, buttonData, cooldownSpellId)
         if charges then button._chargeRenderCount = charges.currentCharges end
-        button._chargeCooldownVisualActive = EntryRuntime.DurationObjectShowsCooldown(button._chargeDurationObj)
+        button._chargeCooldownVisualActive = EntryRuntime.ChargeDurationShowsCooldown(button._chargeDurationObj, charges)
         button._chargeRecharging = button._chargeCooldownVisualActive
     elseif usesChargeBehavior
         and (buttonData._hasDisplayCount or buttonData._displayCountFamily)
@@ -1077,7 +1077,7 @@ function CooldownCompanion:UpdateButtonCooldown(button)
             -- Only an active charge DurationObject may replace an existing GCD display.
             local chargeSpellID = cooldownSpellId or buttonData.id
             local fallbackDuration = C_Spell.GetSpellChargeDuration(chargeSpellID)
-            local fallbackActive = EntryRuntime.DurationObjectShowsCooldown(fallbackDuration)
+            local fallbackActive = EntryRuntime.ChargeDurationShowsCooldown(fallbackDuration, charges)
             button._chargeCooldownVisualActive = fallbackActive or nil
             if fallbackActive then
                 button._chargeRecharging = true
