@@ -885,6 +885,7 @@ StaticPopupDialogs["CDC_DIAGNOSTIC_BUG_REPORT"] = {
     text = "Character setup report (all class specs, shared groups, and dependencies). Copy with Ctrl+C into a plain text file, then attach the file to your bug report.",
     button1 = "Close",
     hasEditBox = true,
+    maxLetters = 0, -- no limit; see the note in Popups.lua
     OnShow = function(self)
         SetDiagnosticExportText(self)
     end,
@@ -961,7 +962,7 @@ local function OpenDiagnosticDecodePanel()
             CooldownCompanion:NotifyLegacySupportCutoff("diagnostic string")
             return
         end
-        local success, data, decodeError = DecodeSharedPayload(preparedText)
+        local success, data, decodeError = DecodeSharedPayload(preparedText, true)
         if not success or type(data) ~= "table" then
             outputBox:SetText(decodeError or "Error: Failed to deserialize. Ask for the original diagnostic string as a text-file attachment.")
             return

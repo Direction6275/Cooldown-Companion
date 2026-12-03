@@ -31,15 +31,18 @@ local function UnregisterKeyPressHighlightFrame(frame)
     end
 end
 
-local function RefreshKeyPressHighlightFrame(frame)
-    local cacheButtonBindingKeys = ST._CacheButtonBindingKeys
+-- A returning panel missed every keybind change made while it was parked
+-- (OnKeybindsChanged walks live frames), so its key text and key press
+-- highlight cache are both caught up here.
+local function RefreshKeybindFrame(frame)
+    local refreshKeybind = ST._RefreshButtonKeybind
     local refreshButton = ST._RefreshKeyPressHighlightEnrollment
     if not (frame and frame.buttons) then return end
-    if not (cacheButtonBindingKeys or refreshButton) then return end
+    if not (refreshKeybind or refreshButton) then return end
 
     for _, button in ipairs(frame.buttons) do
-        if cacheButtonBindingKeys then
-            cacheButtonBindingKeys(button, button.buttonData)
+        if refreshKeybind then
+            refreshKeybind(button, button.buttonData)
         else
             refreshButton(button)
         end
@@ -969,7 +972,14 @@ function CooldownCompanion:RefreshAllGroupsVisibilityOnly(opts)
                     changed = true
                 elseif not frame then
                     changed = true
-                    if self:GroupButtonSetNeedsRebuild(groupId, group) then
+                    -- Its look was edited while it was put away
+                    -- (UpdateGroupStyleRuntime). Out of combat it is rebuilt
+                    -- before it shows; in combat it returns at once with its
+                    -- old look and the rebuild waits for combat to end.
+                    local dormant = self._dormantFrames and self._dormantFrames[groupId]
+                    local restyle = dormant and dormant._styleDirty
+                    if self:GroupButtonSetNeedsRebuild(groupId, group)
+                        or (restyle and not InCombatLockdown()) then
                         -- Recover the shell and repopulate it rather than
                         -- discarding it: frames cannot be destroyed, so a
                         -- discard leaks the whole tree (buttons, cooldowns and
@@ -984,6 +994,7 @@ function CooldownCompanion:RefreshAllGroupsVisibilityOnly(opts)
                         -- Recover dormant frame with buttons intact (no repopulation needed)
                         frame = self:RecoverDormantFrame(groupId)
                         completed = completed or frame ~= nil
+                        if restyle then self._pendingFullRefresh = true end
                     end
                 end
                 if not frame then
@@ -1139,7 +1150,7 @@ function CooldownCompanion:RecoverDormantFrame(groupId)
             end
         end
     end
-    RefreshKeyPressHighlightFrame(frame)
+    RefreshKeybindFrame(frame)
 
     -- Masque registration survives dormancy, so reconcile it in both directions:
     -- rebuild it when the group should be skinned but isn't, and release it when

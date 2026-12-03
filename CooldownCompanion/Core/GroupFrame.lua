@@ -427,6 +427,7 @@ function GF.RefreshGroupFrameRuntime(self, groupId)
 
         SetPanelPreviewMarks(frame, groupId, group)
         self:PopulateGroupButtons(groupId)
+        frame._styleDirty = nil
     end
 
     -- The ghost mark before the lock answer, which reads it for cursor ghosts.

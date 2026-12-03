@@ -69,6 +69,10 @@ local function GetSortedProfiles()
 end
 ST._GetSortedProfiles = GetSortedProfiles
 
+-- Every popup with a text box declares maxLetters = 0 (no limit). The game's
+-- popups share one edit box, and it keeps the limit of the last popup that
+-- set one (a friend note, a set name) unless the next popup declares its own.
+
 -- Rename boxes open holding the current name, and Duplicate a free copy
 -- name, selected, like Save Template.
 local function PrefillEditBox(popup, text)
@@ -504,6 +508,7 @@ StaticPopupDialogs["CDC_RENAME_GROUP"] = {
     button1 = "Rename",
     button2 = "Cancel",
     hasEditBox = true,
+    maxLetters = 0,
     OnAccept = function(self, data)
         local newName = TrimEnteredName(self.EditBox:GetText())
         if newName ~= "" and data then
@@ -553,6 +558,7 @@ StaticPopupDialogs["CDC_SAVE_PANEL_TEMPLATE"] = {
     button1 = "Save",
     button2 = "Cancel",
     hasEditBox = true,
+    maxLetters = 0,
     OnAccept = function(self, data)
         if not (data and data.panelId and CooldownCompanion.SavePanelTemplate) then return end
         local templateId = CooldownCompanion:SavePanelTemplate(data.panelId, self.EditBox:GetText())
@@ -700,6 +706,7 @@ StaticPopupDialogs["CDC_NEW_PROFILE"] = {
     button1 = "Create",
     button2 = "Cancel",
     hasEditBox = true,
+    maxLetters = 0,
     OnAccept = function(self)
         local text = TrimEnteredName(self.EditBox:GetText())
         if text ~= "" then
@@ -731,6 +738,7 @@ StaticPopupDialogs["CDC_RENAME_PROFILE"] = {
     button1 = "Rename",
     button2 = "Cancel",
     hasEditBox = true,
+    maxLetters = 0,
     OnAccept = function(self, data)
         local newName = TrimEnteredName(self.EditBox:GetText())
         if newName ~= "" and data and data.oldName then
@@ -775,6 +783,7 @@ StaticPopupDialogs["CDC_DUPLICATE_PROFILE"] = {
     button1 = "Duplicate",
     button2 = "Cancel",
     hasEditBox = true,
+    maxLetters = 0,
     OnAccept = function(self, data)
         local newName = TrimEnteredName(self.EditBox:GetText())
         if newName ~= "" and data and data.source then
@@ -822,6 +831,7 @@ StaticPopupDialogs["CDC_EXPORT_PROFILE"] = {
     text = "Profile backup string (Ctrl+C to copy):",
     button1 = "Close",
     hasEditBox = true,
+    maxLetters = 0,
     OnShow = function(self)
         if CooldownCompanion.GetPendingResourceBarConflictExportMessage then
             local blockMessage = CooldownCompanion:GetPendingResourceBarConflictExportMessage()
@@ -1654,6 +1664,7 @@ StaticPopupDialogs["CDC_EXPORT_GROUP"] = {
     text = "Export string (Ctrl+C to copy):",
     button1 = "Close",
     hasEditBox = true,
+    maxLetters = 0,
     OnShow = function(self)
         if self.data and self.data.exportString then
             self.EditBox:SetText(self.data.exportString)
@@ -1974,6 +1985,7 @@ StaticPopupDialogs["CDC_DISCORD_INVITE"] = {
     text = "Join the Cooldown Companion Discord (Ctrl+C to copy):",
     button1 = "Close",
     hasEditBox = true,
+    maxLetters = 0,
     OnShow = function(self)
         self.EditBox:SetText("https://discord.gg/7MGhWMFYeS")
         self.EditBox:HighlightText()
