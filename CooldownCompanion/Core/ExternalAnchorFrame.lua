@@ -28,7 +28,8 @@
     frame stays shown while the marked panel has a frame for this character,
     even when that panel is hidden by its rules. With no usable target (no
     mark for this spec, or the marked panel never loads on this character) it
-    hides and parks 1x1 at screen center.
+    hides and parks 1x1 at screen center. That is also how it is born, at
+    addon load, so the global name always answers.
 
     External addons only: Frame Anchoring, panel-to-panel anchors and
     container anchors never offer this frame as a target (owner ruling).
@@ -42,6 +43,19 @@ local pairs = pairs
 local tonumber = tonumber
 
 local EXTERNAL_ANCHOR_FRAME_NAME = "CooldownCompanionExternalAnchor"
+
+-- The frame exists from addon load, parked, on every character and spec. An
+-- addon that checks a saved anchor name against _G (BigWigs resets its bars
+-- to their default spot and saves that when the name is no frame) must find
+-- it even where no panel is marked.
+do
+    local anchor = CreateFrame("Frame", EXTERNAL_ANCHOR_FRAME_NAME, UIParent)
+    anchor:EnableMouse(false)
+    anchor:SetSize(1, 1)
+    anchor:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    anchor:Hide()
+    CooldownCompanion._externalAnchorFrame = anchor
+end
 
 local function GetStore(self, create)
     local profile = self.db and self.db.profile
@@ -131,12 +145,6 @@ end
 function CooldownCompanion:RefreshExternalAnchorFrame()
     local target = ResolveTargetFrame(self)
     local anchor = self._externalAnchorFrame
-    if not anchor then
-        if not target then return end
-        anchor = CreateFrame("Frame", EXTERNAL_ANCHOR_FRAME_NAME, UIParent)
-        anchor:EnableMouse(false)
-        self._externalAnchorFrame = anchor
-    end
     if anchor._externalAnchorTarget == target then return end
     anchor._externalAnchorTarget = target
     anchor:ClearAllPoints()

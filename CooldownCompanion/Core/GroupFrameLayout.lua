@@ -511,11 +511,24 @@ local function GetStyleUpdateEntries(self, groupId, frame, group)
     return entries, buttonUsabilityOptions
 end
 
+-- A panel put away by its rules has no live frame, so an edit to its look or
+-- layout cannot reach its buttons. Mark the parked frame instead: its return
+-- rebuilds it once (RefreshAllGroupsVisibilityOnly), as _anchorDirty does for
+-- position. Only edits reach here; no runtime pass restyles a parked panel.
+local function MarkParkedPanelStyleDirty(self, groupId)
+    local dormant = self._dormantFrames and self._dormantFrames[groupId]
+    if dormant then dormant._styleDirty = true end
+end
+
 function CooldownCompanion:PopulateGroupButtons(groupId)
     local frame = self.groupFrames[groupId]
     local group = ST.GetPanelLayoutGroup(self.db.profile.groups[groupId])
 
-    if not frame or not group then return end
+    if not group then return end
+    if not frame then
+        MarkParkedPanelStyleDirty(self, groupId)
+        return
+    end
     frame._panelLayoutKind = ST.GetPanelGeometryKind(group)
     frame._panelLayoutRevision = (frame._panelLayoutRevision or 0) + 1
     if not ST.IsTotemPanelGroup(group) and frame._totemPanelSurface then
@@ -1016,7 +1029,11 @@ function GF.UpdateGroupStyleRuntime(self, groupId, effect, scope)
     local frame = self.groupFrames[groupId]
     local group = ST.GetPanelLayoutGroup(self.db.profile.groups[groupId])
 
-    if not frame or not group then return end
+    if not group then return end
+    if not frame then
+        MarkParkedPanelStyleDirty(self, groupId)
+        return
+    end
     if not ST.IsTotemPanelGroup(group) and frame._totemPanelSurface then
         frame._totemPanelSurface:Hide()
     end

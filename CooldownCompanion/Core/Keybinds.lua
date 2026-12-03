@@ -515,21 +515,23 @@ function CooldownCompanion:RefreshKeybindState()
     self:OnKeybindsChanged()
 end
 
--- Refresh keybind text and binding key caches on all buttons.
+-- One button's keybind text and its key press highlight binding cache.
+local function RefreshButtonKeybind(button, buttonData)
+    if button.keybindText and buttonData then
+        local text = CooldownCompanion:GetDisplayedKeybindText(buttonData, button._resolvedItemId, button)
+        button.keybindText:SetText(text or "")
+        button.keybindText:SetShown(button.style.showKeybindText and text ~= nil)
+    end
+    CacheButtonBindingKeys(button, buttonData)
+end
+
+-- Refresh keybind text and binding key caches on all live buttons. A parked
+-- panel is skipped here and caught up when it returns (RecoverDormantFrame).
 function CooldownCompanion:OnKeybindsChanged()
-    self:ForEachButton(function(button, buttonData)
-        if button.keybindText then
-            local text = CooldownCompanion:GetDisplayedKeybindText(buttonData, button._resolvedItemId, button)
-            button.keybindText:SetText(text or "")
-            button.keybindText:SetShown(button.style.showKeybindText and text ~= nil)
-        end
-        -- Rebuild key press highlight binding cache
-        CacheButtonBindingKeys(button, buttonData)
-
-    end)
-
+    self:ForEachButton(RefreshButtonKeybind)
 end
 
 -- Exports for key press highlight
 ST._IsBindingKeyPressed = IsBindingKeyPressed
 ST._CacheButtonBindingKeys = CacheButtonBindingKeys
+ST._RefreshButtonKeybind = RefreshButtonKeybind

@@ -1325,15 +1325,31 @@ local function EncodeSharedPayload(payload, exportKind)
         and SerializeDiagnosticSnapshot(exportData) or AceSerializer:Serialize(exportData)
     local compressed = LibDeflate:CompressDeflate(serialized, COMPRESSION_CONFIG)
     local encoded = LibDeflate:EncodeForPrint(compressed)
-    if exportKind == "diagnostic" then
-        -- The caller supplies CDCdiag:. Detect damage before decompression;
-        -- older unwrapped diagnostic strings remain readable.
-        return ("3:%d:%.0f:%s"):format(#encoded, LibDeflate:Adler32(encoded), encoded)
-    end
-    return encoded
+    -- Length and checksum header, so a string cut or altered in transit is
+    -- named as such before decompression. Every kind carries it (a diagnostic
+    -- caller adds CDCdiag: in front); every build since 2.5.2 reads it, and
+    -- strings made without it remain readable. The "3" must not change: older
+    -- builds refuse any other number.
+    return ("3:%d:%.0f:%s"):format(#encoded, LibDeflate:Adler32(encoded), encoded)
 end
 
-local function DecodeSharedPayload(text)
+-- Damage messages by kind of string. A bug report is sent to the author, so
+-- its wording asks for a text-file attachment; a share string or backup does
+-- not.
+local DAMAGE_MESSAGES = {
+    diagnostic = {
+        header = "Unsupported or damaged diagnostic header. Ask for a fresh export as a text-file attachment.",
+        length = "Incomplete or altered diagnostic string: expected %s characters, received %d. Ask for the full text-file attachment.",
+        checksum = "Diagnostic checksum mismatch: the text changed during sharing. Ask for the original text-file attachment.",
+    },
+    import = {
+        header = "Import failed: the start of this string is damaged or not supported. Ask for a fresh copy.",
+        length = "Import failed: the string is incomplete or altered (expected %s characters, received %d). Copy the whole string and paste it again.",
+        checksum = "Import failed: the string changed while it was shared. Ask for a fresh copy.",
+    },
+}
+
+local function DecodeSharedPayload(text, isDiagnostic)
     local trimmed, normalized, isLegacy = PrepareSharedImportText(text)
     if not trimmed then
         return false, nil
@@ -1344,15 +1360,16 @@ local function DecodeSharedPayload(text)
     end
 
     if normalized:match("^%d+:") then
+        local messages = isDiagnostic and DAMAGE_MESSAGES.diagnostic or DAMAGE_MESSAGES.import
         local version, length, checksum, body = normalized:match("^(%d+):(%d+):(%d+):(.*)$")
         if version ~= "3" then
-            return false, nil, "Unsupported or damaged diagnostic header. Ask for a fresh export as a text-file attachment."
+            return false, nil, messages.header
         end
         if #body ~= tonumber(length) then
-            return false, nil, ("Incomplete or altered diagnostic string: expected %s characters, received %d. Ask for the full text-file attachment."):format(length, #body)
+            return false, nil, messages.length:format(length, #body)
         end
         if LibDeflate:Adler32(body) ~= tonumber(checksum) then
-            return false, nil, "Diagnostic checksum mismatch: the text changed during sharing. Ask for the original text-file attachment."
+            return false, nil, messages.checksum
         end
         normalized = body
     end

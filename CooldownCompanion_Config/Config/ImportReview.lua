@@ -573,7 +573,7 @@ function CooldownCompanion:ClassifyImportReviewText(text)
         return BuildError("too_large", "Import string too large (" .. #compactText .. " characters).")
     end
 
-    local success, data, decodeError = DecodeSharedPayload(preparedText)
+    local success, data, decodeError = DecodeSharedPayload(preparedText, isDiagnostic)
     if not success or type(data) ~= "table" then
         return BuildError("invalid", decodeError or "Import failed: invalid data.")
     end
