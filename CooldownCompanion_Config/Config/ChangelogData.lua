@@ -7,6 +7,7 @@ local ADDON_NAME, ST = ...
 
 ST._changelogData = {
     order = {
+        "2.13",
         "2.12",
         "2.11",
         "2.10",
@@ -50,6 +51,20 @@ ST._changelogData = {
         "1.15",
     },
     entries = {
+        ["2.13"] = {
+            markdown = [[
+## Polish | QoL
+
+- **Damaged share strings are caught:** Group, panel and backup strings now detect when they were cut short or altered while being shared, and the import says so plainly. Older strings still import. Versions before 2.5.2 cannot read strings made by this version.
+
+## Bug Fixes
+
+- **Patch 12.1.7:** Fixed the constant error from panels holding a charge spell, which also stopped the rest of that panel from updating. The addon no longer shows as out of date.
+- **Changes to a hidden panel:** Changing a panel's look, Compact Mode or keybinds while a hide rule has it put away now shows when the panel returns, without a /reload.
+- **Export popups:** Export, backup and bug-report popups always show the whole string. They could be cut short after another game popup, such as a friend note.
+- **External Anchor:** Addons anchored to the External Anchor, such as BigWigs, keep their anchor on a spec or character that has no External Anchor panel.
+]],
+        },
         ["2.12"] = {
             markdown = [[
 ## New Features
