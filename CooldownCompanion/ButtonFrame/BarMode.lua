@@ -334,9 +334,9 @@ local function UpdateBarDisplay(button)
             or (style.barChargeColor or DEFAULT_BAR_CHARGE_COLOR))
 
     -- Keep the cooldown widget hidden — SetCooldown auto-shows it
-    if button.cooldown:IsShown() then
-        button.cooldown:Hide()
-    end
+    -- No IsShown() check first: it can read secret on a widget fed a
+    -- DurationObject (12.1.7), and Hide() on a hidden frame does nothing.
+    button.cooldown:Hide()
 end
 
 -- Shared OnUpdate for bar-mode buttons: throttled bar fill/text refresh.
